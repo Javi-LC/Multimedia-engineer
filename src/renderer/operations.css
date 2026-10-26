@@ -1,0 +1,203 @@
+.right-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.channel-axis {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+.right-panel > .pane {
+  flex: 1;
+  min-height: 0;
+}
+.right-tabs {
+  display: flex;
+  background: #151c22;
+  border: 1px solid #2b3841;
+  border-bottom: 0;
+  height: 31px;
+  flex-shrink: 0;
+}
+.right-tabs button {
+  flex: 1;
+  border-radius: 0;
+  font-size: 10px;
+}
+.right-tabs .selected {
+  background: #26353f;
+  color: #c5e5ec;
+  border-top: 2px solid var(--cyan);
+}
+.operation-body {
+  padding: 14px;
+}
+.field-label {
+  font:
+    9px Consolas,
+    monospace;
+  color: #91aab9;
+  display: block;
+  margin-bottom: 8px;
+}
+.operation-select {
+  width: 100%;
+  font-size: 10px;
+  padding: 8px 5px;
+}
+.operation-description {
+  font-size: 10px;
+  color: #92a8b6;
+  line-height: 1.7;
+  margin: 12px 0;
+}
+.operation-identity {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #2d3c47;
+  border-bottom: 1px solid #2d3c47;
+  padding: 9px 0;
+  margin: 10px 0;
+  color: #6d899a;
+  font:
+    8px Consolas,
+    monospace;
+}
+.operation-identity b {
+  color: #b0d6e5;
+  margin-left: 4px;
+  font-weight: 400;
+}
+.option {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 0;
+  border-bottom: 1px solid #283640;
+}
+.option label {
+  font-size: 10px;
+  color: #b6cbd6;
+}
+.option small {
+  color: #778e9d;
+}
+.option input,
+.option select {
+  width: 100%;
+  font-size: 10px;
+}
+.option input[type='checkbox'] {
+  width: auto;
+  justify-self: end;
+  accent-color: #3dbccd;
+}
+.option p {
+  grid-column: 1/-1;
+  color: #758d9d;
+  font-size: 9px;
+  line-height: 1.6;
+  margin: 0;
+}
+.command-preview {
+  margin-top: 16px;
+}
+.command-preview summary {
+  font:
+    8px Consolas,
+    monospace;
+  color: #a2bdcc;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.command-preview code {
+  display: block;
+  padding: 9px;
+  background: #0e161c;
+  border: 1px solid #2c404d;
+  font:
+    9px/1.7 Consolas,
+    monospace;
+  color: #87b6c9;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.console-tabs {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.console-tabs button {
+  font:
+    9px Consolas,
+    monospace;
+  border-radius: 0;
+  padding: 7px 4px;
+}
+.console-tabs button.selected {
+  color: var(--cyan);
+  border-bottom: 1px solid var(--cyan);
+}
+.console-tabs button span {
+  color: #7b99a9;
+}
+.tasks table {
+  border-collapse: collapse;
+  width: 100%;
+  font:
+    10px Consolas,
+    monospace;
+}
+.tasks th {
+  text-align: left;
+  color: #698a9e;
+  font-size: 8px;
+  font-weight: 400;
+  padding: 8px 12px;
+  background: #17212a;
+  position: sticky;
+  top: 0;
+}
+.tasks td {
+  padding: 6px 12px;
+  border-bottom: 1px solid #2b3b48;
+}
+.tasks td button {
+  padding: 3px 0;
+  font-size: 10px;
+}
+.tasks td small {
+  display: block;
+  font-size: 8px;
+  color: #718e9f;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tasks progress {
+  width: 110px;
+  height: 5px;
+  accent-color: #47c0cd;
+}
+.task-log {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    9px/1.7 Consolas,
+    monospace;
+  background: #10191f;
+  padding: 12px;
+  color: #9ab8c8;
+  max-height: 250px;
+  overflow: auto;
+}
+.operations .primary {
+  padding: 6px 10px;
+  font-size: 10px;
+}
