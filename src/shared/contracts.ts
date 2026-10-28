@@ -87,6 +87,19 @@ export interface Snapshot {
   tasks: Task[];
   operations: OperationSchema[];
 }
+export interface WaveformBucket {
+  samples: number;
+  peaks: [number, number][];
+}
+export interface WaveformData {
+  engine: 'ffmpeg';
+  sampleRate: number;
+  sourceChannels: number;
+  channels: number;
+  sampleCount: number;
+  duration: number;
+  buckets: WaveformBucket[];
+}
 export interface Bridge {
   snapshot(): Promise<Snapshot>;
   importFiles(): Promise<Asset[]>;
@@ -98,6 +111,8 @@ export interface Bridge {
   run(request: OperationRequest): Promise<Task | null>;
   cancel(id: string): Promise<void>;
   exportMetadata(id: string): Promise<boolean>;
+  waveform(id: string, requestId: string): Promise<WaveformData>;
+  cancelWaveform(requestId: string): Promise<void>;
   onChanged(callback: () => void): () => void;
   onImportRequested(callback: () => void): () => void;
 }

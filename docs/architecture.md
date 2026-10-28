@@ -36,7 +36,15 @@ Contenedor, encoder y representación de señal son decisiones separadas. Las op
 - Tareas: estados running/completed/failed/cancelled; progreso a partir de `out_time_us`, o indeterminado si no hay duración. Solo una tarea activa. Historial JSON por ejecución.
 - Salidas: staging en directorio hermano del destino y publicación mediante enlace duro exclusivo. No se sobreescribe. Cancelación/fallo eliminan únicamente el temporal creado por la tarea. Al cerrar la app se cancela y se espera la limpieza.
 
-El runner verifica tamaño/fecha del input antes de empezar. No es un sistema de snapshots inmutables ni un sandbox para binarios nativos; solo se deben configurar motores de confianza. Los protocolos de red de FFmpeg/FFprobe están deshabilitados para las entradas de esta versión. La señal decodificada del navegador y su frecuencia se etiquetan expresamente.
+El runner verifica tamaño/fecha del input antes de empezar. No es un sistema de snapshots inmutables ni un sandbox para binarios nativos; solo se deben configurar motores de confianza. Los protocolos de red de FFmpeg/FFprobe están deshabilitados para las entradas de esta versión.
+
+## Ondas de audio
+
+El renderer solicita la envolvente mediante `assets:waveform` con ID de asset e ID de petición. `WaveformService` valida disponibilidad, filtros y firma de tamaño/fecha, gestiona cancelación y conserva hasta seis resultados en memoria. Cerrar el visor o cambiar de selección cancela el análisis anterior; cerrar la app termina los análisis pendientes.
+
+FFmpeg convierte a PCM flotante a la frecuencia original y selecciona, sin downmix, los dos primeros canales. `asetnsamples` agrupa muestras sin rellenar de ceros el último bloque; `astats` emite min/max por canal y número de muestras; `ametadata` imprime esas estadísticas al pipe. No se transmiten ni se acumulan muestras PCM en Node o React. Se valida cada bloque y, si hay demasiados, se compactan conservando extremos y cuentas de muestras. Las posiciones temporales se calculan con esas cuentas, no con una duración aproximada del contenedor. El proceso tiene timeout, salida acotada y cancelación; los errores del parser también terminan el proceso.
+
+`Waveform.tsx` muestra carga/error/reintento y dibuja un canvas adaptado a su tamaño con `ResizeObserver`. Los canales tienen ejes independientes y una escala común que crece cuando el PCM flotante supera ±1. Una señal constante o silenciosa dibuja una línea visible sin inventar amplitud.
 
 ## Próximos incrementos
 

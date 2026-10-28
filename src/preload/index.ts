@@ -16,6 +16,8 @@ const bridge: Bridge = {
   run: (request) => ipcRenderer.invoke('operation:run', request),
   cancel: (id) => ipcRenderer.invoke('task:cancel', id),
   exportMetadata: (id) => ipcRenderer.invoke('assets:export', id),
+  waveform: (id, requestId) => ipcRenderer.invoke('assets:waveform', id, requestId),
+  cancelWaveform: (requestId) => ipcRenderer.invoke('assets:cancel-waveform', requestId),
   onChanged: (callback) => subscribe('workspace:changed', callback),
   onImportRequested: (callback) => subscribe('assets:request-import', callback),
 };

@@ -11,6 +11,37 @@
   justify-content: space-between;
   padding: 1px 0;
 }
+.waveform-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 30px;
+  text-align: center;
+  background: #0e171ed9;
+  color: #9abac8;
+  font-size: 12px;
+}
+.waveform-message small,
+.waveform-message p {
+  color: #829baa;
+  font-size: 10px;
+  line-height: 1.7;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.waveform-message button {
+  border: 1px solid #3b5e6e;
+  background: #223a46;
+}
+.waveform-error strong {
+  color: #e6b588;
+  font-size: 12px;
+  font-weight: 500;
+}
 .right-panel > .pane {
   flex: 1;
   min-height: 0;

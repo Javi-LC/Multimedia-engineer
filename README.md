@@ -10,7 +10,7 @@ Fase 1 implementada y primer flujo acotado de Fase 2. Es software inicial funcio
 - Importación por diálogo nativo (`Ctrl+O`), explorador, menú contextual y restauración de los archivos de la sesión.
 - Inspección real con FFprobe: archivo, contenedor, flujos, capítulos, metadatos y árbol técnico filtrable. Exportación JSON. Errores legibles para archivos corruptos y motores ausentes.
 - Detección de rutas/versiones de FFmpeg y FFprobe; catálogos reales de encoders, decoders, formatos y filtros. No se presume aceleración de hardware ni compatibilidad JPEG AI.
-- Visor de imágenes con zoom; reproducción de audio/vídeo si Chromium admite el códec. Forma de onda min/max de los dos primeros canales calculada a partir del audio, limitada a 32 MiB y cinco minutos. La frecuencia de decodificación del navegador se muestra separada del metadato original.
+- Visor de imágenes con zoom; reproducción de audio/vídeo si Chromium admite el códec. Forma de onda min/max de los dos primeros canales calculada por FFmpeg, por bloques y a la frecuencia original. Admite grabaciones largas sin cargar todo el PCM en el navegador: comprobado con 52 minutos y un WAV de 608 MB. Incluye cancelación al cambiar de archivo, caché, redibujado al redimensionar y mensajes de error con reintento.
 - Formularios generados desde esquemas tipados para cinco operaciones: FLAC, WAV PCM16, PNG, JPEG y vídeo H.264/MP4 **sin audio**. Se habilitan según el encoder y muxer detectados.
 - Validación en el proceso principal, argumentos visibles, ejecución real fuera del renderer, progreso temporal cuando existe duración, cancelación, errores, importación del resultado y registro JSON local por ejecución.
 - No sobrescribe originales ni destinos existentes. Publica el resultado desde un temporal del mismo directorio mediante enlace duro exclusivo; se necesita un sistema de archivos que admita enlaces duros (por ejemplo NTFS). Ante un destino incompatible falla y limpia su temporal.
@@ -26,7 +26,7 @@ npm.cmd run build
 npm.cmd start
 ```
 
-Se usa `npm.cmd` para evitar depender de la política de scripts de PowerShell. La primera instalación/ejecución de Electron descarga su runtime. No hace falta Python.
+Se usa `npm.cmd` para evitar depender de la política de scripts de PowerShell. `start` compila los cambios antes de abrir y elimina del proceso hijo el flag `ELECTRON_RUN_AS_NODE` que algunas consolas de IDE heredan. La primera instalación/ejecución de Electron descarga su runtime. No hace falta Python.
 
 Desarrollo con recarga de React:
 
@@ -90,7 +90,7 @@ La sesión se almacena en `app.getPath('userData')/workspace.json`, la distribuc
 - Solo una conversión simultánea; no hay todavía cola ni barridos experimentales.
 - Los esquemas de operaciones son curados. La introspección enumera capacidades, pero **no convierte automáticamente toda la ayuda de FFmpeg en controles ejecutables**. No hay modo experto general aún.
 - Se procesa el primer flujo pertinente/primer fotograma. Cada formulario explica las pérdidas de profundidad, color, transparencia o pistas posibles. Un encoder sin pérdidas no implica que toda conversión lo sea.
-- La forma de onda no es un espectrograma ni una medición de muestras a la frecuencia original. La previsualización no cubre todos los formatos que puede inspeccionar FFprobe.
+- La forma de onda representa extremos por bloque del PCM decodificado, a la frecuencia original y sin downmix. Para más de dos canales se muestran expresamente los dos primeros. Los valores de `astats` tienen la precisión textual emitida por FFmpeg; no sustituyen métricas de calidad. El análisis necesita FFmpeg con `aformat`, `asetnsamples`, `astats`, `ametadata` y, para surround, `pan`; tiene timeout de diez minutos y límites de salida. La reproducción sigue dependiendo de los códecs de Chromium.
 - No se calculan todavía PSNR, MSE, SSIM ni comparaciones científicas. No hay valores simulados.
 - Docking completo, sesiones múltiples nombradas, cola, Experiment Runner, Academy y otros motores corresponden a incrementos siguientes.
 - Windows es la plataforma comprobada. Los adaptadores usan APIs portables, pero Linux/macOS aún requieren validación.

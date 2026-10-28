@@ -15,6 +15,7 @@ import {
   validateOperation,
 } from './operations/schemas';
 import { TaskRunner } from './execution/tasks';
+import { WaveformService } from './execution/waveforms';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -28,6 +29,7 @@ let registry: Registry;
 let toolsDirectory: string | undefined;
 const assets = new Map<string, Asset>();
 let runner: TaskRunner;
+const waveforms = new WaveformService();
 let quitting = false;
 let saveChain = Promise.resolve();
 const changed = () => {
@@ -179,6 +181,10 @@ app
       changed();
       return asset;
     });
+    handle('assets:waveform', (id, requestId) =>
+      waveforms.request(getAsset(id), registry, z.string().uuid().parse(requestId)),
+    );
+    handle('assets:cancel-waveform', (requestId) => waveforms.cancel(z.string().uuid().parse(requestId)));
     handle('assets:remove', async (id) => {
       assets.delete(getAsset(id).id);
       await persist();
@@ -320,6 +326,7 @@ app.on('before-quit', (event) => {
   quitting = true;
   void (async () => {
     await runner?.shutdown();
+    await waveforms.shutdown();
     await saveChain.catch(() => {});
     app.quit();
   })();

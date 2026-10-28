@@ -5,6 +5,7 @@ export interface RunOptions {
   maxBytes?: number;
   signal?: AbortSignal;
   onLine?: (line: string) => void;
+  collectStdout?: boolean;
 }
 export function runProcess(
   executable: string,
@@ -43,11 +44,15 @@ export function runProcess(
       bytes += Buffer.byteLength(data);
       if (bytes > (options.maxBytes ?? 16 * 1024 * 1024))
         return stop(new Error('Salida del motor demasiado grande'));
-      stdout += data;
+      if (options.collectStdout !== false) stdout += data;
       pending += data;
       const lines = pending.split(/\r?\n/);
       pending = lines.pop() ?? '';
-      for (const line of lines) options.onLine?.(line);
+      try {
+        for (const line of lines) options.onLine?.(line);
+      } catch (error) {
+        stop(error instanceof Error ? error : new Error(String(error)));
+      }
     });
     child.stderr.on('data', (data: string) => {
       stderr = (stderr + data).slice(-64000);
@@ -58,6 +63,13 @@ export function runProcess(
     });
     child.once('close', (code) => {
       cleanup();
+      if (!failure && pending) {
+        try {
+          options.onLine?.(pending);
+        } catch (error) {
+          failure = error instanceof Error ? error : new Error(String(error));
+        }
+      }
       if (failure) reject(failure);
       else if (code !== 0) reject(new Error(stderr.trim() || `El motor terminó con código ${code}`));
       else resolve({ stdout, stderr });
