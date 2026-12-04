@@ -1,0 +1,192 @@
+.chroma-lab {
+  min-width: 0;
+}
+.chroma-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  align-items: end;
+  margin: 12px 0;
+}
+.chroma-controls label,
+.chroma-pixel-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #a3bfcc;
+  font-size: 9px;
+}
+.chroma-controls label:first-child {
+  flex: 1;
+  min-width: 175px;
+}
+.chroma-controls select,
+.chroma-pixel-controls input {
+  padding: 5px 6px;
+  font-size: 10px;
+}
+.chroma-main-images,
+.chroma-planes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.chroma-image {
+  margin: 0;
+  min-width: 0;
+}
+.chroma-image figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  color: #88a8b7;
+  margin-bottom: 5px;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.chroma-image figcaption strong {
+  color: #b5d0dc;
+  font-size: 10px;
+  font-weight: 400;
+}
+.chroma-image-frame {
+  position: relative;
+  border: 1px solid #3a5360;
+  background: #111b22;
+}
+.chroma-image canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.chroma-main-images canvas {
+  cursor: crosshair;
+}
+.chroma-footprint {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.chroma-footprint rect {
+  fill: none;
+  stroke: #45ecff;
+  stroke-width: 0.6;
+  filter: drop-shadow(0 0 0.5px #000);
+}
+.chroma-planes .chroma-image-frame {
+  background: #1b2530;
+}
+.chroma-pixel-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 10px 0;
+}
+.chroma-pixel-controls input {
+  width: 83px;
+}
+.chroma-pixel-controls > span {
+  color: #819eae;
+  font-size: 9px;
+  padding-bottom: 6px;
+}
+.chroma-zoom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 10px;
+}
+.chroma-zoom .chroma-image-frame {
+  width: 100%;
+  max-width: 340px;
+}
+.chroma-zoom canvas {
+  height: auto;
+}
+.chroma-zoom .chroma-footprint rect {
+  stroke-width: 0.08;
+}
+.chroma-trace {
+  border: 1px solid #3b5968;
+  background: #162832;
+  padding: 11px;
+  margin: 10px 0;
+  font:
+    10px/1.7 Consolas,
+    monospace;
+  color: #a9cad8;
+}
+.chroma-trace > strong {
+  color: #8ae4ee;
+  font-weight: 400;
+}
+.chroma-trace-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  align-items: center;
+  margin-top: 7px;
+}
+.chroma-trace-values svg {
+  color: #6fa7b8;
+}
+.chroma-trace dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 3px 15px;
+  margin: 8px 0 0;
+}
+.chroma-trace dt {
+  color: #8fadb9;
+}
+.chroma-trace dd {
+  margin: 0;
+  color: #c0dce4;
+}
+.chroma-sampling {
+  border: 1px solid #344e5d;
+  background: #111d25;
+  padding: 10px;
+  margin: 12px 0;
+}
+.chroma-sampling figcaption {
+  font:
+    10px/1.7 Consolas,
+    monospace;
+  color: #a3c1d1;
+}
+.chroma-sampling svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 220px;
+  margin-top: 6px;
+}
+.chroma-sampling svg text {
+  fill: #a4bfcb;
+  font:
+    9px Consolas,
+    monospace;
+}
+.chroma-sampling .chroma-grid-title {
+  fill: #a3e1eb;
+  font-size: 11px;
+}
+.chroma-sampling .chroma-grid-note {
+  fill: #7f9eae;
+  font-size: 9px;
+}
+@media (max-width: 1200px) {
+  .chroma-main-images,
+  .chroma-planes {
+    gap: 6px;
+  }
+  .chroma-controls {
+    gap: 7px;
+  }
+}

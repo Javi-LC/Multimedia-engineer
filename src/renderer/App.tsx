@@ -1,8 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Group, Panel, Separator, type Layout } from 'react-resizable-panels';
+import { Activity as ReactActivity, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Group, Panel, Separator, usePanelRef, type Layout } from 'react-resizable-panels';
 import {
   Activity,
   AudioLines,
+  FlaskConical,
+  ChartScatter,
+  GraduationCap,
   ChevronRight,
   Cpu,
   FileImage,
@@ -17,11 +20,15 @@ import {
   X,
 } from 'lucide-react';
 import type { Snapshot } from '../shared/contracts';
+import type { JpegExample } from '../shared/jpeg-blocks';
 import { Inspector, formatBytes } from './components/Inspector';
 import { Viewer } from './components/Viewer';
 import { Tools } from './components/Tools';
 import { Operations } from './components/Operations';
 import { Tasks } from './components/Tasks';
+import { ComparisonLab } from './components/ComparisonLab';
+import { ExperimentLab } from './components/ExperimentLab';
+import { LearningWorkspace, type LearningLesson } from './components/LearningWorkspace';
 function loadLayout(key: string): Layout | undefined {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(key) ?? 'null');
@@ -39,7 +46,12 @@ function loadLayout(key: string): Layout | undefined {
 export function App() {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [selected, setSelected] = useState<string>();
-  const [view, setView] = useState<'workspace' | 'tools'>('workspace');
+  const [view, setView] = useState<'workspace' | 'tools' | 'comparison' | 'experiments' | 'learn'>(
+    'workspace',
+  );
+  const [comparisonPair, setComparisonPair] = useState<{ referenceId: string; candidateId: string }>();
+  const [learningLesson, setLearningLesson] = useState<LearningLesson>('quantization');
+  const [lessonExperiment, setLessonExperiment] = useState<{ referenceId: string; revision: number }>();
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,8 +61,31 @@ export function App() {
   const [context, setContext] = useState<string>();
   const [rightTab, setRightTab] = useState<'inspector' | 'operations'>('inspector');
   const [bottomTab, setBottomTab] = useState<'diagnostics' | 'tasks'>('diagnostics');
+  const [labPanels, setLabPanels] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(false);
+  const explorerPanel = usePanelRef();
+  const inspectorPanel = usePanelRef();
+  const consolePanel = usePanelRef();
+  const labView = view === 'learn' || view === 'comparison' || view === 'experiments';
+  const showPanels = !labView || labPanels;
+  const ready = !!snapshot;
+  useLayoutEffect(() => {
+    if (!ready) return;
+    for (const panel of [explorerPanel.current, inspectorPanel.current]) {
+      if (showPanels) panel?.expand();
+      else panel?.collapse();
+    }
+  }, [ready, showPanels, layoutRevision, explorerPanel, inspectorPanel]);
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (consoleOpen) consolePanel.current?.expand();
+    else consolePanel.current?.collapse();
+  }, [ready, consoleOpen, layoutRevision, consolePanel]);
   const asset = snapshot?.assets.find((item) => item.id === selected);
-  const taskRunning = snapshot?.tasks.some((task) => task.state === 'running') ?? false;
+  const experimentRunning =
+    snapshot?.experiments.some((experiment) => experiment.state === 'running') ?? false;
+  const taskRunning =
+    (snapshot?.tasks.some((task) => task.state === 'running') ?? false) || experimentRunning;
   const refresh = useCallback(async () => {
     const data = await window.engineer.snapshot();
     setSnapshot(data);
@@ -87,6 +122,16 @@ export function App() {
       }
     }, 'Importando e inspeccionando archivos…');
   }, [perform]);
+  const openJpegExperiment = (example: JpegExample) => {
+    void perform(async () => {
+      const reference = await window.engineer.prepareJpegExperiment(example);
+      setLessonExperiment((previous) => ({
+        referenceId: reference.id,
+        revision: (previous?.revision ?? 0) + 1,
+      }));
+      setView('experiments');
+    }, 'Preparando el ejemplo PNG…');
+  };
   useEffect(() => {
     void refresh()
       .then(() => setMessage('Sistema preparado'))
@@ -120,6 +165,61 @@ export function App() {
   const actions = [
     { title: 'Importar archivos', execute: importFiles },
     {
+      title: 'Laboratorio de imagen',
+      execute: () => {
+        setComparisonPair(undefined);
+        setView('comparison');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Aprender · cuantización visual',
+      execute: () => {
+        setLearningLesson('quantization');
+        setView('learn');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Aprender · crominancia 4:4:4, 4:2:2 y 4:2:0',
+      execute: () => {
+        setLearningLesson('chroma');
+        setView('learn');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Aprender · JPEG por bloques, DCT y cuantización',
+      execute: () => {
+        setLearningLesson('jpeg-blocks');
+        setView('learn');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Aprender · audio, aliasing y cuantización',
+      execute: () => {
+        setLearningLesson('audio');
+        setView('learn');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Aprender · vídeo y predicción de movimiento',
+      execute: () => {
+        setLearningLesson('video');
+        setView('learn');
+        setQuery('');
+      },
+    },
+    {
+      title: 'Tasa–distorsión',
+      execute: () => {
+        setView('experiments');
+        setQuery('');
+      },
+    },
+    {
       title: 'Motores y capacidades',
       execute: () => {
         setView('tools');
@@ -146,9 +246,7 @@ export function App() {
           <strong>
             MULTIMEDIA <span>ENGINEER</span>
           </strong>
-          <small>ADVANCED MEDIA ENGINEERING WORKSTATION</small>
         </div>
-        <span className="version">0.1 / FOUNDATION</span>
         <div className="spacer" />
         <div className="global-search">
           <Search size={14} />
@@ -189,21 +287,43 @@ export function App() {
             </div>
           )}
         </div>
-        <span className="local-badge">
-          <span className="status-light ok" />
-          LOCAL
-        </span>
       </header>
       <nav className="workspace-tabs">
         <button className={view === 'workspace' ? 'active' : ''} onClick={() => setView('workspace')}>
           <Activity size={14} />
           Inspección
         </button>
-        <button className={view === 'tools' ? 'active' : ''} onClick={() => setView('tools')}>
-          <Cpu size={14} />
-          Motores y capacidades
+        <button className={view === 'learn' ? 'active' : ''} onClick={() => setView('learn')}>
+          <GraduationCap size={14} />
+          Aprender
+        </button>
+        <button
+          className={view === 'comparison' ? 'active' : ''}
+          onClick={() => {
+            setComparisonPair(undefined);
+            setView('comparison');
+          }}
+        >
+          <FlaskConical size={14} />
+          Comparar
+        </button>
+        <button className={view === 'experiments' ? 'active' : ''} onClick={() => setView('experiments')}>
+          <ChartScatter size={14} />
+          Tasa–distorsión
         </button>
         <div className="spacer" />
+        <button
+          className={view === 'tools' ? 'active' : ''}
+          aria-label="Motores y capacidades"
+          onClick={() => setView('tools')}
+        >
+          <Cpu size={14} /> Motores
+        </button>
+        {labView && (
+          <button aria-pressed={labPanels} onClick={() => setLabPanels(!labPanels)}>
+            <LayoutTemplate size={14} /> Paneles
+          </button>
+        )}
         <button onClick={resetLayout} title="Restablecer distribución">
           <LayoutTemplate size={14} />
         </button>
@@ -225,19 +345,30 @@ export function App() {
           key={`rows-${layoutRevision}`}
           orientation="vertical"
           defaultLayout={loadLayout('me-rows')}
-          onLayoutChanged={(layout) => localStorage.setItem('me-rows', JSON.stringify(layout))}
+          onLayoutChanged={(layout) => {
+            if (layout.console > 0) localStorage.setItem('me-rows', JSON.stringify(layout));
+          }}
         >
           <Panel id="work" defaultSize="77%" minSize="45%">
             <Group
               key={`columns-${layoutRevision}`}
               defaultLayout={loadLayout('me-columns')}
-              onLayoutChanged={(layout) => localStorage.setItem('me-columns', JSON.stringify(layout))}
+              onLayoutChanged={(layout) => {
+                if (layout.assets > 0 && layout.inspector > 0)
+                  localStorage.setItem('me-columns', JSON.stringify(layout));
+              }}
             >
-              <Panel id="assets" defaultSize="18%" minSize="180px" maxSize="32%">
-                <aside className="pane explorer">
+              <Panel
+                id="assets"
+                panelRef={explorerPanel}
+                collapsible
+                defaultSize="18%"
+                minSize="180px"
+                maxSize="32%"
+              >
+                <aside className="pane explorer" hidden={!showPanels}>
                   <header className="panel-title">
                     <span>EXPLORADOR</span>
-                    <span className="index">01</span>
                   </header>
                   <div className="section-bar">
                     <FolderOpen size={13} />
@@ -331,7 +462,10 @@ export function App() {
                   </div>
                 </aside>
               </Panel>
-              <Separator className="resize-handle" />
+              <Separator
+                className="resize-handle"
+                style={showPanels ? undefined : { visibility: 'hidden' }}
+              />
               <Panel id="viewer" defaultSize="57%" minSize="30%">
                 {view === 'tools' ? (
                   <Tools
@@ -341,13 +475,51 @@ export function App() {
                       void perform(() => window.engineer.configureTools(), 'Configurando motores…')
                     }
                   />
-                ) : (
+                ) : view === 'comparison' ? (
+                  <ComparisonLab
+                    assets={snapshot.assets}
+                    registry={snapshot.registry}
+                    initialPair={comparisonPair}
+                  />
+                ) : view === 'workspace' ? (
                   <Viewer asset={asset} onImport={importFiles} />
-                )}
+                ) : null}
+                <ReactActivity mode={view === 'learn' ? 'visible' : 'hidden'}>
+                  <LearningWorkspace
+                    lesson={learningLesson}
+                    onLesson={setLearningLesson}
+                    onExperiment={openJpegExperiment}
+                    experimentBusy={busy || taskRunning}
+                  />
+                </ReactActivity>
+                <ReactActivity mode={view === 'experiments' ? 'visible' : 'hidden'}>
+                  <ExperimentLab
+                    key={lessonExperiment?.revision ?? 0}
+                    assets={snapshot.assets}
+                    operations={snapshot.operations}
+                    registry={snapshot.registry}
+                    experiments={snapshot.experiments}
+                    lessonReferenceId={lessonExperiment?.referenceId}
+                    onCompare={(referenceId, candidateId) => {
+                      setComparisonPair({ referenceId, candidateId });
+                      setView('comparison');
+                    }}
+                  />
+                </ReactActivity>
               </Panel>
-              <Separator className="resize-handle" />
-              <Panel id="inspector" defaultSize="25%" minSize="260px" maxSize="42%">
-                <div className="right-panel">
+              <Separator
+                className="resize-handle"
+                style={showPanels ? undefined : { visibility: 'hidden' }}
+              />
+              <Panel
+                id="inspector"
+                panelRef={inspectorPanel}
+                collapsible
+                defaultSize="25%"
+                minSize="260px"
+                maxSize="42%"
+              >
+                <div className="right-panel" hidden={!showPanels}>
                   <div className="right-tabs">
                     <button
                       className={rightTab === 'inspector' ? 'selected' : ''}
@@ -374,9 +546,10 @@ export function App() {
                     <Operations
                       asset={asset}
                       operations={snapshot.operations}
-                      running={busy || snapshot.tasks.some((task) => task.state === 'running')}
+                      running={busy || taskRunning}
                       execute={(request) => {
                         setBottomTab('tasks');
+                        setConsoleOpen(true);
                         void perform(() => window.engineer.run(request), 'Preparando procesamiento…');
                       }}
                     />
@@ -385,25 +558,34 @@ export function App() {
               </Panel>
             </Group>
           </Panel>
-          <Separator className="resize-handle horizontal" />
-          <Panel id="console" defaultSize="23%" minSize="110px" maxSize="45%">
-            <section className="pane console">
+          <Separator
+            className="resize-handle horizontal"
+            style={consoleOpen ? undefined : { visibility: 'hidden' }}
+          />
+          <Panel
+            id="console"
+            panelRef={consolePanel}
+            collapsible
+            defaultSize="23%"
+            minSize="110px"
+            maxSize="45%"
+          >
+            <section className="pane console" hidden={!consoleOpen}>
               <header className="panel-title console-tabs">
                 <button
                   className={bottomTab === 'diagnostics' ? 'selected' : ''}
                   onClick={() => setBottomTab('diagnostics')}
                 >
                   <Terminal size={13} />
-                  DIAGNOSTICOS
+                  Diagnósticos
                 </button>
                 <button
                   className={bottomTab === 'tasks' ? 'selected' : ''}
                   onClick={() => setBottomTab('tasks')}
                 >
-                  TAREAS <span>{snapshot.tasks.length}</span>
+                  Tareas <span>{snapshot.tasks.length}</span>
                 </button>
                 <div className="spacer" />
-                <span className="index">ENGINE LOG</span>
               </header>
               {bottomTab === 'tasks' ? (
                 <Tasks
@@ -415,7 +597,11 @@ export function App() {
                   <div>
                     <time>ESTADO</time>
                     <span className={busy || taskRunning ? 'amber' : 'cyan'}>
-                      {taskRunning ? 'Tarea en ejecución; consulta el panel Tareas' : message}
+                      {experimentRunning
+                        ? 'Barrido en ejecución; consulta Tasa–distorsión'
+                        : taskRunning
+                          ? 'Tarea en ejecución; consulta el panel Tareas'
+                          : message}
                     </span>
                   </div>
                   {snapshot.registry.tools.map((tool) => (
@@ -457,20 +643,30 @@ export function App() {
         </Group>
       </main>
       <footer className="statusbar">
-        <span>
+        <span role="status">
           <span className={`status-light ${busy || taskRunning ? 'warn' : 'ok'}`} />
-          {busy || taskRunning ? 'PROCESANDO' : 'PREPARADO'}
+          {experimentRunning ? 'Barrido en curso' : taskRunning ? 'Procesando' : message}
         </span>
-        <span>{snapshot.assets.length} archivos</span>
-        <span>{asset ? formatBytes(asset.bytes) : 'Sin selección'}</span>
         <div className="spacer" />
-        <span>
-          FFPROBE /{' '}
-          {snapshot.registry.tools.find((tool) => tool.id === 'ffprobe')?.available
-            ? 'ONLINE'
-            : 'NO DISPONIBLE'}
-        </span>
-        <span>WORKSPACE 01</span>
+        <button
+          className={snapshot.tasks.some((task) => task.state === 'failed') ? 'error-text' : undefined}
+          aria-pressed={consoleOpen && bottomTab === 'tasks'}
+          onClick={() => {
+            setConsoleOpen(!consoleOpen || bottomTab !== 'tasks');
+            setBottomTab('tasks');
+          }}
+        >
+          Tareas{snapshot.tasks.length > 0 ? ` (${snapshot.tasks.length})` : ''}
+        </button>
+        <button
+          aria-pressed={consoleOpen && bottomTab === 'diagnostics'}
+          onClick={() => {
+            setConsoleOpen(!consoleOpen || bottomTab !== 'diagnostics');
+            setBottomTab('diagnostics');
+          }}
+        >
+          <Terminal size={13} /> Diagnósticos
+        </button>
       </footer>
     </div>
   );

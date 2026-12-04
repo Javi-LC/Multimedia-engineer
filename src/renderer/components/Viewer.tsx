@@ -10,6 +10,8 @@ export function Viewer({ asset, onImport }: { asset?: Asset; onImport: () => voi
     setZoom(1);
     setFailed(false);
   }, [asset?.id]);
+  const imageReady = asset?.kind === 'image' && asset.status === 'ready';
+  const rawPreview = imageReady && /\.dng$/i.test(asset.name);
   return (
     <section className="pane viewer">
       <header className="viewer-bar">
@@ -26,32 +28,46 @@ export function Viewer({ asset, onImport }: { asset?: Asset; onImport: () => voi
         <span className="badge">{asset?.kind.toUpperCase() ?? 'SIN FUENTE'}</span>
       </header>
       <div className="viewer-tools">
-        <span>FUENTE ORIGINAL</span>
+        <span>{rawPreview ? 'VISTA PREVIA RAW · RGB8 · MÁX. 1600 PX' : 'FUENTE ORIGINAL'}</span>
         <div className="spacer" />
-        {asset?.kind === 'image' && (
+        {imageReady && !failed && (
           <>
-            <button title="Reducir imagen" onClick={() => setZoom((value) => Math.max(0.25, value - 0.25))}>
+            <button
+              aria-label="Reducir imagen"
+              title="Reducir imagen"
+              disabled={zoom === 0.25}
+              onClick={() => setZoom((value) => Math.max(0.25, value - 0.25))}
+            >
               <ZoomOut size={14} />
             </button>
             <span className="mono">{Math.round(zoom * 100)}%</span>
-            <button title="Ampliar imagen" onClick={() => setZoom((value) => Math.min(4, value + 0.25))}>
+            <button
+              aria-label="Ampliar imagen"
+              title="Ampliar imagen"
+              disabled={zoom === 4}
+              onClick={() => setZoom((value) => Math.min(4, value + 0.25))}
+            >
               <ZoomIn size={14} />
             </button>
-            <button title="Ajustar al visor" onClick={() => setZoom(1)}>
+            <button aria-label="Ajustar al visor" title="Ajustar al visor" onClick={() => setZoom(1)}>
               <Maximize size={14} />
             </button>
           </>
         )}
         <span className="muted">{asset?.status === 'ready' ? 'DECODIFICACIÓN LOCAL' : 'OFFLINE FIRST'}</span>
       </div>
-      <div className={`viewport ${asset?.kind === 'audio' ? 'audio-viewport' : ''}`}>
+      <div
+        className={`viewport ${asset?.kind === 'audio' ? 'audio-viewport' : ''} ${imageReady ? 'image-viewport' : ''}`}
+        tabIndex={imageReady && !failed && zoom > 1 ? 0 : undefined}
+        aria-label={imageReady && !failed && zoom > 1 ? 'Vista de imagen ampliada' : undefined}
+        role={imageReady && !failed && zoom > 1 ? 'region' : undefined}
+      >
         {!asset ? (
           <div className="empty-view">
             <div className="scope-mark">
               <AudioLines size={48} strokeWidth={1} />
             </div>
-            <span className="eyebrow">ESPACIO DE TRABAJO / 01</span>
-            <h1>Todo empieza con una señal.</h1>
+            <h1>Visor multimedia</h1>
             <p>
               Abre una imagen, una pista de audio o un vídeo.
               <br />
@@ -61,11 +77,6 @@ export function Viewer({ asset, onImport }: { asset?: Asset; onImport: () => voi
               <FolderOpen size={15} />
               Importar archivos <kbd>Ctrl O</kbd>
             </button>
-            <div className="supported">
-              <span>IMAGEN</span>
-              <span>AUDIO</span>
-              <span>VÍDEO</span>
-            </div>
           </div>
         ) : asset.status !== 'ready' || asset.kind === 'unknown' ? (
           <div className="empty-view">
@@ -79,9 +90,10 @@ export function Viewer({ asset, onImport }: { asset?: Asset; onImport: () => voi
         ) : asset.kind === 'image' ? (
           <img
             className="media-image"
-            style={{ transform: `scale(${zoom})` }}
+            style={{ width: `${95 * zoom}%`, height: `${95 * zoom}%` }}
             src={asset.previewUrl}
             alt={asset.name}
+            hidden={failed}
             onError={() => setFailed(true)}
           />
         ) : (
@@ -94,12 +106,12 @@ export function Viewer({ asset, onImport }: { asset?: Asset; onImport: () => voi
           />
         )}
         {failed && (
-          <div className="preview-error">
+          <div className="preview-error" role="status">
             El visor integrado no puede decodificar este formato. Consulta sus datos en el inspector.
           </div>
         )}
       </div>
-      {asset?.kind === 'audio' && (
+      {asset?.kind === 'audio' && asset.status === 'ready' && (
         <div className="transport">
           <AudioLines size={16} />
           <audio

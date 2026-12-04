@@ -55,9 +55,10 @@ test('waveforms appear for long recordings, large WAVs and after switching asset
     await page.getByRole('button', { name: /Importar archivos/ }).click();
     await expect(page.getByText(/Envolvente min\/max calculada/)).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.time-ruler')).toContainText('306.00 s');
+    const waveform = page.getByLabel('Forma de onda calculada del audio', { exact: true });
     await expect
       .poll(() =>
-        page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        waveform.evaluate((canvas: HTMLCanvasElement) => {
           const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
           let colored = 0;
           for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) colored++;
@@ -73,10 +74,10 @@ test('waveforms appear for long recordings, large WAVs and after switching asset
       await page.getByTestId('asset-row').filter({ hasText: 'large-recording.wav' }).click();
     }
     await expect(page.getByText(/Envolvente min\/max calculada/)).toBeVisible();
-    const previousWidth = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width);
+    const previousWidth = await waveform.evaluate((canvas: HTMLCanvasElement) => canvas.width);
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1200, 760));
     await expect
-      .poll(() => page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => canvas.width))
+      .poll(() => waveform.evaluate((canvas: HTMLCanvasElement) => canvas.width))
       .not.toBe(previousWidth);
     await rename(long, `${long}.moved`);
     await page.getByTestId('asset-row').filter({ hasText: 'long-recording.flac' }).click();

@@ -1,0 +1,182 @@
+.microscope {
+  min-width: 0;
+  margin-top: 14px;
+}
+.microscope .comparison-section-title > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.microscope-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #344a56;
+  background: #16232b;
+}
+.microscope-controls > label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  color: #9db9c7;
+  font-size: 9px;
+}
+.microscope-controls input[type='number'] {
+  width: 73px;
+}
+.microscope-controls input,
+.microscope-controls select {
+  font-size: 10px;
+  padding: 5px 6px;
+}
+.microscope-controls .microscope-grid-control {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 6px;
+}
+.microscope-controls input[type='checkbox'] {
+  accent-color: var(--cyan);
+}
+.microscope-status {
+  min-height: 13px;
+  font-size: 10px;
+  color: #88b8c6;
+  margin: 7px 0;
+}
+.microscope-region-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+.microscope-region-heading code {
+  font-size: 10px;
+  color: #afd6df;
+}
+.microscope-region-heading button,
+.microscope .comparison-alert button {
+  font-size: 10px;
+  padding: 6px 8px;
+  border: 1px solid #3e6170;
+}
+.microscope-views {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.microscope-view {
+  margin: 0;
+  min-width: 0;
+  border: 1px solid #344a56;
+  background: #10191f;
+}
+.microscope-view figcaption {
+  padding: 7px;
+  color: #a5c9d7;
+  font:
+    10px Consolas,
+    monospace;
+  border-bottom: 1px solid #344a56;
+}
+.microscope-frame {
+  height: 205px;
+  overflow: auto;
+  background: #0c1318;
+}
+.microscope-image {
+  position: relative;
+  width: 100%;
+}
+.microscope-image canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  cursor: crosshair;
+}
+.microscope-image canvas:focus-visible {
+  outline: 2px solid #a3f5ff;
+  outline-offset: -2px;
+}
+.microscope-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.microscope-grid {
+  stroke: #75a5b578;
+  stroke-width: 0.025;
+  fill: none;
+}
+.microscope-pixel-outline {
+  fill: none;
+  stroke: #45e6fc;
+  stroke-width: 0.1;
+  filter: drop-shadow(0 0 0.06px #000);
+}
+.microscope-readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 15px;
+  padding: 9px 10px;
+  border: 1px solid #36535e;
+  background: #1a2b33;
+  font:
+    10px/1.6 Consolas,
+    monospace;
+  color: #bad9e4;
+}
+.microscope-readout strong {
+  color: #7ee0ec;
+  font-weight: 400;
+  flex-basis: 100%;
+}
+.microscope-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: #344a56;
+  border: 1px solid #344a56;
+  margin-top: 8px;
+}
+.microscope-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  background: #14222a;
+  min-width: 0;
+}
+.microscope-metrics span,
+.microscope-metrics small {
+  font-size: 9px;
+  color: #91adbb;
+}
+.microscope-metrics strong {
+  color: #8bdde6;
+  font:
+    16px Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.microscope-limits {
+  margin-bottom: 14px;
+}
+@media (max-width: 1200px) {
+  .microscope-frame {
+    height: 165px;
+  }
+  .microscope-metrics > div {
+    padding: 7px;
+  }
+  .microscope-view figcaption {
+    font-size: 9px;
+    padding: 6px 4px;
+  }
+}

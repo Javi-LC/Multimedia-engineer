@@ -1,0 +1,111 @@
+import type { ExperimentReport } from '../../shared/experiments';
+
+function cell(value: unknown) {
+  let text = value === undefined || value === null ? '' : String(value);
+  // CSV is also opened in spreadsheet applications; names, logs and paths are untrusted text.
+  if (typeof value === 'string' && /^[\s]*[=+@-]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+/** One row per requested case, including failures with empty metric fields (never fabricated zeros). */
+export function experimentCsv(report: ExperimentReport): string {
+  const columns = [
+    'schema_version',
+    'experiment_id',
+    'experiment_state',
+    'started_at',
+    'finished_at',
+    'case_id',
+    'case_state',
+    'reference_name',
+    'reference_sha256',
+    'reference_bytes',
+    'width',
+    'height',
+    'operation_id',
+    'encoder',
+    'parameters_json',
+    'output_path',
+    'candidate_sha256',
+    'candidate_bytes',
+    'candidate_codec',
+    'candidate_pixel_format',
+    'bits_per_pixel',
+    'size_ratio_a_b',
+    'reduction_percent',
+    'encode_wall_ms',
+    'mse_rgb8',
+    'mae_rgb8',
+    'psnr_db',
+    'max_absolute_error',
+    'changed_pixels',
+    'total_pixels',
+    'ffmpeg_path',
+    'ffmpeg_version',
+    'ffprobe_path',
+    'ffprobe_version',
+    'environment_json',
+    'encode_arguments_json',
+    'decode_arguments_json',
+    'domain',
+    'peak',
+    'frame',
+    'warnings_json',
+    'error',
+    'log',
+    'experiment_error',
+    'storage_error',
+  ];
+  const rows = report.cases.map((item) => {
+    const comparison = item.comparison;
+    const metrics = comparison?.metrics;
+    return [
+      report.schemaVersion,
+      report.id,
+      report.state,
+      report.startedAt,
+      report.finishedAt,
+      item.id,
+      item.state,
+      report.referenceName,
+      comparison?.reference.sha256 ?? report.referenceIdentity?.sha256,
+      comparison?.reference.bytes ?? report.referenceIdentity?.bytes,
+      comparison?.reference.width,
+      comparison?.reference.height,
+      item.operationId,
+      item.encoder,
+      JSON.stringify(item.values),
+      item.outputPath,
+      comparison?.candidate.sha256,
+      comparison?.candidate.bytes,
+      comparison?.candidate.codec,
+      comparison?.candidate.pixelFormat,
+      comparison?.storage.candidateBitsPerPixel,
+      comparison?.storage.ratio,
+      comparison?.storage.reductionPercent,
+      item.encodeMs,
+      metrics?.mse,
+      metrics?.mae,
+      metrics ? (metrics.psnrDb === null && metrics.mse === 0 ? 'Infinity' : metrics.psnrDb) : undefined,
+      metrics?.maxAbsoluteError,
+      metrics?.changedPixels,
+      metrics?.totalPixels,
+      report.engine.path,
+      report.engine.version,
+      report.probeEngine?.path,
+      report.probeEngine?.version,
+      JSON.stringify(report.environment),
+      item.command ? JSON.stringify(item.command) : undefined,
+      comparison ? JSON.stringify(comparison.method.commands) : undefined,
+      comparison?.method.domain,
+      comparison?.method.peak,
+      comparison?.method.frame,
+      JSON.stringify([...report.warnings, ...(comparison?.method.warnings ?? [])]),
+      item.error,
+      item.log,
+      report.error,
+      report.storageError,
+    ];
+  });
+  return '\uFEFF' + [columns, ...rows].map((row) => row.map(cell).join(',')).join('\r\n') + '\r\n';
+}

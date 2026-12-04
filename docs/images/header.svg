@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 286" role="img" aria-labelledby="title description">
+  <title id="title">Multimedia Engineer</title>
+  <desc id="description">A graphite instrument panel with a cyan signal trace and a matrix of samples.</desc>
+  <defs>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M28 0H0V28" fill="none" stroke="#25343c" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="trace">
+      <stop stop-color="#4db9c2"/>
+      <stop offset="1" stop-color="#9ee6d8"/>
+    </linearGradient>
+    <clipPath id="frame"><rect x="1" y="1" width="1198" height="284" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1200" height="286" fill="#141d24"/>
+    <path d="M722 0H1200V286H722Z" fill="#10181e"/>
+    <path d="M722 0H1200V286H722Z" fill="url(#grid)"/>
+    <path d="M722 0V286M744 144H1172" stroke="#40545e"/>
+    <path d="M744 144h28l9-10 12 20 12-29 12 35 12-63 13 96 14-137 16 160 14-135 15 100 14-70 14 42 13-27 13 16 12-7h23" fill="none" stroke="url(#trace)" stroke-width="2.75" stroke-linejoin="round"/>
+    <path d="M1004 88V200M1032 88V200M1060 88V200M1088 88V200M1116 88V200M1144 88V200" stroke="#324751"/>
+    <g fill="#72d3d4">
+      <circle cx="1004" cy="144" r="4"/><circle cx="1032" cy="116" r="4"/><circle cx="1060" cy="116" r="4"/>
+      <circle cx="1088" cy="172" r="4"/><circle cx="1116" cy="144" r="4"/><circle cx="1144" cy="144" r="4"/>
+    </g>
+    <path d="M54 49h32v32H54z" fill="#243f49" stroke="#46747e"/>
+    <path d="M60 66h4l3-7 4 14 4-11 3 4h3" fill="none" stroke="#8ce0df" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="54" y="143" fill="#edf5f6" font-family="Segoe UI, Helvetica, sans-serif" font-size="54" font-weight="650" letter-spacing="-1.7">Multimedia Engineer</text>
+    <text x="56" y="188" fill="#aec1ca" font-family="Segoe UI, Helvetica, sans-serif" font-size="23">Inspect media, measure compression, explore signals.</text>
+    <path d="M56 228h608" stroke="#354753"/>
+    <text x="56" y="255" fill="#8bd3d9" font-family="Consolas, Menlo, monospace" font-size="14" letter-spacing="2">IMAGE  /  AUDIO  /  VIDEO</text>
+  </g>
+  <rect x="1" y="1" width="1198" height="284" rx="14" fill="none" stroke="#374b55" stroke-width="2"/>
+</svg>

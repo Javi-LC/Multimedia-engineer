@@ -130,6 +130,56 @@ export const declaredOperations: OperationSchema[] = [
     ],
   },
   {
+    id: 'image-webp-lossy',
+    label: 'WebP · compresión con pérdidas',
+    kind: 'image',
+    encoder: 'libwebp',
+    muxer: 'webp',
+    extension: 'webp',
+    description:
+      'Primer fotograma a WebP, YCbCr 4:2:0 de 8 bits, sin transparencia. Su escala de calidad no equivale al cuantizador JPEG. Compara los resultados medidos.',
+    options: [
+      integer(
+        'quality',
+        'Calidad WebP',
+        'Escala libwebp de 0 a 100: mayor valor prioriza calidad y suele aumentar el tamaño.',
+        75,
+        0,
+        100,
+      ),
+      integer(
+        'compression',
+        'Esfuerzo de compresión',
+        'Nivel libwebp de 0 a 6: mayor esfuerzo requiere más cómputo.',
+        4,
+        0,
+        6,
+      ),
+      metadata,
+    ],
+  },
+  {
+    id: 'image-webp-lossless',
+    label: 'WebP · compresión sin pérdidas',
+    kind: 'image',
+    encoder: 'libwebp',
+    muxer: 'webp',
+    extension: 'webp',
+    description:
+      'Primer fotograma a BGRA de 8 bits y WebP reversible. Convertir color o profundidad puede introducir pérdidas antes de codificar. libwebp puede modificar el RGB oculto de píxeles totalmente transparentes.',
+    options: [
+      integer(
+        'compression',
+        'Esfuerzo de compresión',
+        'Nivel libwebp de 0 a 6. Cambia el coste de compresión; no es una escala de calidad. Se fija quality=100 como esfuerzo de búsqueda.',
+        4,
+        0,
+        6,
+      ),
+      metadata,
+    ],
+  },
+  {
     id: 'video-h264',
     label: 'H.264 · MP4 / vídeo sin audio',
     kind: 'video',
@@ -244,6 +294,21 @@ export function buildArguments(
       );
     if (schema.id === 'image-jpeg')
       args.push('-frames:v', '1', '-pix_fmt', 'yuvj420p', '-q:v', String(values.quality), '-update', '1');
+    if (schema.id === 'image-webp-lossy' || schema.id === 'image-webp-lossless') {
+      const lossless = schema.id === 'image-webp-lossless';
+      args.push(
+        '-frames:v',
+        '1',
+        '-pix_fmt',
+        lossless ? 'bgra' : 'yuv420p',
+        '-lossless',
+        lossless ? '1' : '0',
+        '-quality',
+        lossless ? '100' : String(values.quality),
+        '-compression_level',
+        String(values.compression),
+      );
+    }
     if (schema.id === 'video-h264')
       args.push(
         '-pix_fmt',

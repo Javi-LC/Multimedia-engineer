@@ -1,3 +1,11 @@
+import type {
+  ComparisonRequest,
+  ComparisonResult,
+  ComparisonRegionRequest,
+  ComparisonRegion,
+} from './comparison';
+import type { ExperimentRequest, ExperimentReport } from './experiments';
+import type { JpegExample } from './jpeg-blocks';
 export type MediaKind = 'image' | 'audio' | 'video' | 'unknown';
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export interface Asset {
@@ -86,6 +94,7 @@ export interface Snapshot {
   registry: Registry;
   tasks: Task[];
   operations: OperationSchema[];
+  experiments: ExperimentReport[];
 }
 export interface WaveformBucket {
   samples: number;
@@ -113,6 +122,15 @@ export interface Bridge {
   exportMetadata(id: string): Promise<boolean>;
   waveform(id: string, requestId: string): Promise<WaveformData>;
   cancelWaveform(requestId: string): Promise<void>;
+  compareImages(request: ComparisonRequest): Promise<ComparisonResult>;
+  cancelComparison(requestId: string): Promise<void>;
+  exportComparison(id: string): Promise<boolean>;
+  comparisonRegion(request: ComparisonRegionRequest): Promise<ComparisonRegion>;
+  exportComparisonRegion(request: ComparisonRegionRequest): Promise<boolean>;
+  startExperiment(request: ExperimentRequest): Promise<ExperimentReport | null>;
+  prepareJpegExperiment(example: JpegExample): Promise<Asset>;
+  cancelExperiment(id: string): Promise<void>;
+  exportExperiment(id: string, format: 'json' | 'csv'): Promise<boolean>;
   onChanged(callback: () => void): () => void;
   onImportRequested(callback: () => void): () => void;
 }

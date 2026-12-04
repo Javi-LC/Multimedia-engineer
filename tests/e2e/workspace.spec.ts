@@ -20,7 +20,7 @@ test('desktop boots, imports through native dialog, inspects and persists its la
     if (message.type() === 'error') console.log('Renderer:', message.text());
   });
   try {
-    await expect(page.getByRole('heading', { name: 'Todo empieza con una señal.' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Visor multimedia', exact: true })).toBeVisible();
     await expect(page.getByText('EXPLORADOR', { exact: true })).toBeVisible();
     await expect(page.locator('.inspector')).toBeVisible();
     await expect(

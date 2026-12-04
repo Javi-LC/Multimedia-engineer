@@ -14,6 +14,9 @@
 * {
   box-sizing: border-box;
 }
+[hidden] {
+  display: none !important;
+}
 html,
 body,
 #root {
@@ -100,7 +103,7 @@ kbd {
   flex-direction: column;
 }
 .app-header {
-  height: 69px;
+  height: 50px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -538,9 +541,6 @@ kbd {
   background: #0e1318;
   z-index: 1;
 }
-.empty-view .eyebrow {
-  font-size: 8px;
-}
 .empty-view h1 {
   font-size: 23px;
   font-weight: 350;
@@ -573,21 +573,17 @@ kbd {
   border-color: #50828b;
   margin-left: 10px;
 }
-.supported {
-  display: flex;
-  justify-content: center;
-  gap: 27px;
-  font:
-    8px Consolas,
-    monospace;
-  color: #637e8b;
-  letter-spacing: 1.5px;
-  margin-top: 26px;
+.image-viewport {
+  align-items: safe center;
+  justify-content: safe center;
 }
 .media-image {
-  max-width: 95%;
-  max-height: 95%;
+  flex: 0 0 auto;
   object-fit: contain;
+}
+.viewport:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: -1px;
 }
 .viewport video {
   max-width: 100%;
@@ -849,15 +845,12 @@ kbd {
   overflow: auto;
 }
 .statusbar {
-  height: 26px;
+  min-height: 31px;
   display: flex;
   align-items: center;
   gap: 22px;
   padding: 0 14px;
-  font:
-    8px Consolas,
-    monospace;
-  letter-spacing: 0.5px;
+  font-size: 11px;
   background: #202a32;
   border-top: 1px solid #35424c;
   color: #91a5b1;
@@ -867,6 +860,12 @@ kbd {
   display: flex;
   align-items: center;
   gap: 7px;
+}
+.statusbar > button {
+  padding: 4px 7px;
+}
+.statusbar > button[aria-pressed='true'] {
+  color: var(--cyan);
 }
 .tools-actions {
   display: flex;

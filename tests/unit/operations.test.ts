@@ -56,4 +56,42 @@ describe('operation contracts', () => {
     registry.formats.push({ id: 'flac', flags: 'DE', label: '', kind: 'other' });
     expect(availableOperations(registry).map((item) => item.id)).toEqual(['audio-flac']);
   });
+  it('separates WebP lossless effort from lossy quality and gates the WebP muxer', () => {
+    const image: Asset = { ...asset, kind: 'image' };
+    const registry: Registry = {
+      tools: [{ id: 'ffmpeg', available: true }],
+      encoders: [{ id: 'libwebp', label: '', kind: 'video', flags: '' }],
+      decoders: [],
+      formats: [],
+      filters: [],
+      diagnostics: [],
+      scannedAt: '',
+    };
+    expect(availableOperations(registry)).toEqual([]);
+    registry.formats.push({ id: 'webp', flags: ' E', label: '', kind: 'other' });
+    const operations = availableOperations(registry);
+    expect(operations.map((item) => item.id)).toEqual(['image-webp-lossy', 'image-webp-lossless']);
+    for (const lossless of [false, true]) {
+      const operationId = `image-webp-${lossless ? 'lossless' : 'lossy'}`;
+      const normalized = validateOperation({ assetId: image.id, operationId, values: {} }, image, operations);
+      const args = buildArguments(image, normalized.schema, normalized.values, 'new.webp');
+      expect(args[args.indexOf('-lossless') + 1]).toBe(lossless ? '1' : '0');
+      expect(args[args.indexOf('-pix_fmt') + 1]).toBe(lossless ? 'bgra' : 'yuv420p');
+      expect(args[args.indexOf('-quality') + 1]).toBe(lossless ? '100' : '75');
+    }
+    expect(() =>
+      validateOperation(
+        { assetId: image.id, operationId: 'image-webp-lossy', values: { quality: 101 } },
+        image,
+        operations,
+      ),
+    ).toThrow('rango');
+    expect(() =>
+      validateOperation(
+        { assetId: image.id, operationId: 'image-webp-lossless', values: { quality: 75 } },
+        image,
+        operations,
+      ),
+    ).toThrow('desconocida');
+  });
 });

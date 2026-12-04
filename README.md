@@ -1,98 +1,136 @@
 # Multimedia Engineer
 
-**Advanced Media Engineering Workstation** — aplicación de escritorio offline para inspeccionar y procesar contenido multimedia. Electron + React + TypeScript + Vite, Windows como primera plataforma.
+![Multimedia Engineer — inspect media, measure compression, explore signals](docs/images/header.svg)
 
-## Estado del incremento 0.1
+Multimedia Engineer is a local desktop workbench for inspecting image, audio and video files, running controlled conversions, and measuring what compression changes. It puts the source, the encoding settings and the measured result in one workspace. Five interactive lessons connect those results to the underlying signal-processing techniques.
 
-Fase 1 implementada y primer flujo acotado de Fase 2. Es software inicial funcional, no la visión completa del producto.
+**Windows desktop · Electron + React + TypeScript · Local FFmpeg and FFprobe · Spanish interface**
 
-- Workspace oscuro con tres columnas y consola inferior redimensionables, distribución persistente, atajos y búsqueda de archivos/acciones (`Ctrl+K`).
-- Importación por diálogo nativo (`Ctrl+O`), explorador, menú contextual y restauración de los archivos de la sesión.
-- Inspección real con FFprobe: archivo, contenedor, flujos, capítulos, metadatos y árbol técnico filtrable. Exportación JSON. Errores legibles para archivos corruptos y motores ausentes.
-- Detección de rutas/versiones de FFmpeg y FFprobe; catálogos reales de encoders, decoders, formatos y filtros. No se presume aceleración de hardware ni compatibilidad JPEG AI.
-- Visor de imágenes con zoom; reproducción de audio/vídeo si Chromium admite el códec. Forma de onda min/max de los dos primeros canales calculada por FFmpeg, por bloques y a la frecuencia original. Admite grabaciones largas sin cargar todo el PCM en el navegador: comprobado con 52 minutos y un WAV de 608 MB. Incluye cancelación al cambiar de archivo, caché, redibujado al redimensionar y mensajes de error con reintento.
-- Formularios generados desde esquemas tipados para cinco operaciones: FLAC, WAV PCM16, PNG, JPEG y vídeo H.264/MP4 **sin audio**. Se habilitan según el encoder y muxer detectados.
-- Validación en el proceso principal, argumentos visibles, ejecución real fuera del renderer, progreso temporal cuando existe duración, cancelación, errores, importación del resultado y registro JSON local por ejecución.
-- No sobrescribe originales ni destinos existentes. Publica el resultado desde un temporal del mismo directorio mediante enlace duro exclusivo; se necesita un sistema de archivos que admita enlaces duros (por ejemplo NTFS). Ante un destino incompatible falla y limpia su temporal.
+[Run locally](#run-locally) · [See the experiments](#measure-what-compression-changes) · [Explore the lessons](#explore-the-algorithms) · [Read the architecture](#architecture)
 
-## Arranque en Windows
+## Inspect and process real media
 
-Requisito: Node.js 24 LTS y npm. El proyecto usa `package-lock.json` para fijar las versiones.
+Open a file to see its container, streams, metadata and technical properties alongside an image preview, video player or waveform. The inspector identifies FFprobe observations and marks unknown fields. Resize the panels, filter properties, and export the inspection as JSON.
+
+| Image inspection                                                                                                                         | Video inspection                                                                                                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [![Image viewer showing a generated color pattern and its resolution](docs/images/image-inspector.png)](docs/images/image-inspector.png) | [![Video viewer showing a decoded test frame and its resolution](docs/images/video-inspector.png)](docs/images/video-inspector.png) |
+
+![Two-channel waveform and a FLAC encoding form alongside the completed output in the file list](docs/images/audio-processing.png)
+
+_The FLAC workflow shows the source waveform, encoder options and the resulting file in the same workspace._
+
+The application discovers the encoders, decoders, muxers and filters in the installed FFmpeg build. Curated schemas build forms for PNG, JPEG, lossy and lossless WebP, FLAC, PCM16 WAV and H.264/MP4. Each form checks its required encoder and muxer, previews the arguments, and exposes progress, cancellation and diagnostic output where available. Completed conversions can be inspected like their sources.
+
+### Waveforms with bounded memory
+
+FFmpeg groups samples at the source rate and computes per-channel minima and maxima with `astats`. The app parses those records incrementally, retaining extrema and sample counts when it compacts the envelope. The canvas receives a bounded series for the first two channels. This keeps peaks visible and avoids transferring a recording's full PCM buffer to the renderer.
+
+## Measure what compression changes
+
+### Compare at two scales
+
+Compare a generated PNG with the JPEG produced by the app. Sweep across the decoded images, switch to an amplified error map, or select a region in the pixel microscope to read the underlying RGB values and signed errors.
+
+![A/B comparison of a generated PNG and the JPEG encoded from it, with RGB8 metrics](docs/images/image-comparison.png)
+
+| Real JPEG error map                                                                                                                                         | Native pixel microscope                                                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Amplified RGB differences emphasize the edges and fine detail of the encoded image](docs/images/image-difference.png)](docs/images/image-difference.png) | [![Synchronized source, candidate and difference grids show a native region and its measured RGB error](docs/images/pixel-microscope.png)](docs/images/pixel-microscope.png) |
+
+<details>
+<summary>Watch the A/B sweep</summary>
+
+![Animated capture of the real A/B comparison canvas while the split moves](docs/images/ab-sweep.gif)
+
+</details>
+
+FFmpeg decodes both images to RGB24. The comparison checks equal dimensions, then computes MAE, MSE, peak error, changed pixels and channel-level results at native resolution. PSNR uses a peak of 255 and represents zero MSE as infinity. The overview samples a reduced grid for display. The microscope reads up to 128 × 128 pixels from the same native buffers used for measurement. Changing the error-map gain only changes the display. [Image methodology](docs/image-laboratory.md)
+
+### Sweep encoding parameters
+
+Run up to 24 PNG, JPEG and WebP configurations sequentially from one reference. Plot full-file bits per pixel against measured MSE or PSNR, inspect a candidate, and open it directly in A/B. The runner records effective options, SHA-256 hashes, tool versions, file sizes and encoding duration. JSON and CSV exports preserve the measurements for analysis. Each run saves its outputs and a report, including partial results after cancellation.
+
+![Rate–distortion plot with completed PNG and JPEG cases and the selected JPEG preview](docs/images/rate-distortion.png)
+
+_The plot shows four encodes of one synthetic source. Encoding duration describes that run and depends on the machine and workload._ [Experiment methodology](docs/rate-distortion-laboratory.md)
+
+## Explore the algorithms
+
+The lessons run locally with generated signals. Their controls expose sampling, reconstruction and error directly. The JPEG lesson can send its original pixels to the experiment runner for a real PNG/JPEG sweep.
+
+| Instrument                                         | What it shows                                                                                                                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Image quantization](docs/images/quantization.png) | A grayscale ramp, a 1–8 bit uniform quantizer, an optional 4 × 4 Bayer dither and an interactive sample profile.                                                     |
+| [Chroma subsampling](docs/images/chroma.png)       | Y′CbCr planes, block-averaged chroma in 4:4:4, 4:2:2 and 4:2:0, and reconstructed pixels on synthetic edges and text.                                                |
+| [JPEG by blocks](docs/images/jpeg-blocks.png)      | An orthonormal 8 × 8 DCT, selectable basis functions, coefficient quantization, inverse reconstruction and block error.                                              |
+| [Audio sampling](docs/images/audio-aliasing.png)   | Audible aliasing across sample rates, amplitude quantization, sample and spectrum plots, and separate playback of the source, reconstruction and quantization error. |
+| [Video prediction](docs/images/video-motion.png)   | A synthetic sequence with a 16 × 16 block, frame-copy and motion-compensated predictions, and the residual after a scene cut.                                        |
+
+| Chroma subsampling                                                                                                                                        | JPEG by blocks                                                                                                                                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Chroma lab comparing original and reconstructed color edges with the selected 4:2:0 sample footprint](docs/images/chroma.png)](docs/images/chroma.png) | [![JPEG lesson comparing the original and the reconstructed 8 by 8 block after quantization](docs/images/jpeg-blocks.png)](docs/images/jpeg-blocks.png) |
+
+![Video prediction lesson with the previous frame, current frame, predicted frame and residual](docs/images/video-motion.png)
+
+[Chroma model](docs/chroma-laboratory.md) · [JPEG model](docs/jpeg-block-laboratory.md) · [Visual learning](docs/visual-learning.md)
+
+## Architecture
+
+```text
+React workspace                Chromium media + canvas
+      │
+      ▼
+Sandboxed preload              Typed IPC + asset IDs
+      │
+      ▼
+Electron main                  Native dialogs + file authorization
+      ├─ Capability registry   Detects the installed engines and their features
+      ├─ Operation schemas     Validates settings and builds argument arrays
+      ├─ Execution services    Runs FFmpeg/FFprobe with limits and cancellation
+      └─ Workspace + reports   Stores local session data and provenance
+```
+
+- **Narrow access to the operating system.** The renderer has no Node access. The preload exposes domain operations, and the main process resolves asset IDs and validates requests. Child processes use argument arrays with `shell: false`, timeouts and bounded output.
+- **Capability discovery and execution are separate.** Build-specific tool listings inform availability. Typed schemas define the subset of operations the app can validate and invoke safely. Zod checks inputs at the process boundary.
+- **Outputs are protected.** Single conversions write to a temporary file beside the requested destination and publish it with an exclusive hard link. Originals and existing destinations are preserved. This requires a filesystem with hard-link support, such as NTFS.
+- **Visual state stays local.** React and resizable panels handle instrument layout. The workspace remembers file paths and layout across launches. The app separates these from execution logs and experiment outputs.
+
+[Architecture and IPC](docs/architecture.md) · [Verification record](docs/validation.md)
+
+## Run locally
+
+Tested on **Windows x64 with Node.js 24 LTS**. Clone the repository in PowerShell and install the versions pinned by the lockfile.
 
 ```powershell
-cd C:\Users\javiy\Documents\PROYECTOS\Multimedia-engineer
+git clone https://github.com/Javi-LC/Multimedia-engineer.git
+cd Multimedia-engineer
 npm.cmd ci
-npm.cmd run build
 npm.cmd start
 ```
 
-Se usa `npm.cmd` para evitar depender de la política de scripts de PowerShell. `start` compila los cambios antes de abrir y elimina del proceso hijo el flag `ELECTRON_RUN_AS_NODE` que algunas consolas de IDE heredan. La primera instalación/ejecución de Electron descarga su runtime. No hace falta Python.
+`npm ci` downloads the locked dependencies. `start` builds and launches the production renderer, downloading the Electron runtime on first use if needed. The desktop workspace and synthetic lessons can open without FFmpeg. Install both FFmpeg and FFprobe for file inspection, waveforms, conversion, image comparison and experiments. A build with PNG, MJPEG, WebP and libx264 support covers the main demo workflows. [Node.js releases](https://nodejs.org/en/about/previous-releases) · [FFmpeg downloads](https://ffmpeg.org/download.html)
 
-Desarrollo con recarga de React:
-
-```powershell
-npm.cmd run dev
-```
-
-Los cambios del proceso principal o preload requieren reiniciar `dev`. El servidor escucha exclusivamente en `127.0.0.1:5173`.
-
-## Motores externos
-
-La aplicación sigue abriendo sin FFmpeg/FFprobe: conserva los datos de archivo y explica qué falta. Para inspección y operaciones reales, instala ambos ejecutables desde una distribución enlazada por [FFmpeg](https://ffmpeg.org/download.html).
-
-Opciones de detección, por orden: variables `ME_FFMPEG_PATH`/`ME_FFPROBE_PATH`, carpeta elegida en **Motores y capacidades → Configurar carpeta**, motores locales del proyecto (`tools/bin` o `tools/ffmpeg/<build>/bin`) y `PATH`. Se valida la identidad mediante `-version`.
-
-Para una descarga local de la distribución Windows de Gyan, con comprobación SHA-256 y sin modificar el PATH:
+Put both engines on `PATH`, or select their `bin` folder under **Motores → Configurar carpeta**. For demos or automated runs you can instead set `ME_FFMPEG_PATH` and `ME_FFPROBE_PATH` to the full executable paths. The project also detects binaries under `tools/bin` or `tools/ffmpeg/<build>/bin`. [Tools and licensing](docs/third-party.md)
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-engines.ps1
-```
-
-`Bypass` afecta solo a ese proceso. El script conserva el archivo, su checksum y el origen en `tools/`, excluido de Git. También puedes descargar y extraer manualmente, y seleccionar la carpeta `bin` desde la aplicación. La versión descargada se descubre en tiempo de ejecución, no está supuesta en el código.
-
-## Flujo de demostración
-
-```powershell
-npm.cmd run fixtures
-npm.cmd start
-```
-
-1. Importar `fixtures/generated/Señal estéreo — 440 Hz.wav`. Es una señal sintética estéreo de ocho segundos, con portadoras distintas en cada canal y un armónico, generada por el proyecto.
-2. Reproducir y observar la envolvente. Consultar 48 000 Hz, dos canales y PCM16 en el inspector; alternar a la vista técnica.
-3. Abrir **Procesamiento**, seleccionar FLAC y variar el esfuerzo. Revisar los argumentos y pulsar **Procesar…**. Elegir un nombre nuevo.
-4. Ver estado, tiempo y tamaño en **Tareas**; pulsar el nombre de la tarea para ver el registro. El resultado aparece en el explorador.
-5. Importar el patrón PNG y el vídeo MP4 generados. Probar JPEG y H.264 respectivamente. Este último adaptador **omite audio y otros flujos**, como advierte el formulario.
-6. Revisar el catálogo de motores y exportar una inspección JSON.
-
-## Comprobaciones
-
-```powershell
+npm.cmd run demo       # Build, generate synthetic image/audio/video, open an isolated demo profile
+npm.cmd run dev        # Vite development renderer on 127.0.0.1
 npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:e2e
-npm.cmd run package
-npm.cmd run test:package
 ```
 
-Vitest cubre introspección tolerante a versiones, valores y comandos, límites/cancelación de procesos, rangos HTTP, inspección real, conversiones, rechazo de sobrescritura y limpieza. La prueba FLAC compara **cada byte PCM** con el WAV de entrada tras decodificar. Los tests de integración se omiten explícitamente si faltan los motores; en el entorno de desarrollo se ejecutaron con FFmpeg/FFprobe 9.0.2.
+`npm.cmd run package` builds a Windows directory at `release/win-unpacked`. Keep that directory intact to launch the unsigned executable and configure the engines separately. `npm.cmd run test:package` verifies that entry point.
 
-Playwright arranca **Electron real**, sustituye únicamente los diálogos nativos dentro del proceso de prueba, importa archivos generados, comprueba aislamiento de Node, waveform/reproducción, controles dinámicos y conversión desde la UI. Usa un perfil temporal y toma capturas en `artifacts/`. No hay un puente de pruebas expuesto por la aplicación.
+## Scope and limits
 
-`npm run package` genera una carpeta Windows en `release/win-unpacked`, sin instalar nada en el sistema. Conserva la carpeta completa para ejecutar `Multimedia Engineer.exe`. Los motores externos **no se incluyen**: configura su carpeta al abrir el ejecutable. No es todavía un instalador firmado. `test:package` comprueba ese ejecutable por separado.
+- Chromium determines audio and video playback compatibility. H.264/MP4 conversion writes video only.
+- Selected DNG files can be previewed through FFmpeg and measured after conversion to RGB8. Image metrics cover RGB samples with equal dimensions and known alignment. Alpha, ICC and HDR are outside that metric domain. SSIM, JPEG AI, and synchronized audio or video comparisons are outside the current implementation.
+- Interactive lessons use explicitly defined models. The video lesson does not extract motion vectors from imported footage, and the JPEG lesson's quantization factor is independent of encoder quality controls.
+- Experiment runs are bounded, sequential and scoped to one image reference. There is no persistent general-purpose queue or project-file format. Windows is the verified platform.
 
-**Limitación verificada en este equipo:** Device Guard bloquea el último ejecutable empaquetado con código 4551, incluso tras añadir PROYECTOS a las exclusiones de Defender. No se modificó esa política. `npm.cmd start` y `npm.cmd run dev` sí arrancan la aplicación y están comprobados. El paquete generado no se presenta como ejecutable validado para este equipo; su distribución requiere resolver la aceptación por la política de Windows. Ambos ejecutables inspeccionados (paquete y runtime npm) figuraban como `NotSigned`, por lo que no se atribuye el bloqueo únicamente a la ausencia de firma.
+## Author
 
-## Datos y límites actuales
-
-La sesión se almacena en `app.getPath('userData')/workspace.json`, la distribución en el almacenamiento local del renderer y cada ejecución en `userData/history/<uuid>.json`. El workspace recuerda rutas, no copia los medios. El historial de la pestaña Tareas corresponde al arranque actual; sus registros JSON anteriores permanecen en disco. `ME_USER_DATA` permite usar un perfil de prueba aislado.
-
-- Solo una conversión simultánea; no hay todavía cola ni barridos experimentales.
-- Los esquemas de operaciones son curados. La introspección enumera capacidades, pero **no convierte automáticamente toda la ayuda de FFmpeg en controles ejecutables**. No hay modo experto general aún.
-- Se procesa el primer flujo pertinente/primer fotograma. Cada formulario explica las pérdidas de profundidad, color, transparencia o pistas posibles. Un encoder sin pérdidas no implica que toda conversión lo sea.
-- La forma de onda representa extremos por bloque del PCM decodificado, a la frecuencia original y sin downmix. Para más de dos canales se muestran expresamente los dos primeros. Los valores de `astats` tienen la precisión textual emitida por FFmpeg; no sustituyen métricas de calidad. El análisis necesita FFmpeg con `aformat`, `asetnsamples`, `astats`, `ametadata` y, para surround, `pan`; tiene timeout de diez minutos y límites de salida. La reproducción sigue dependiendo de los códecs de Chromium.
-- No se calculan todavía PSNR, MSE, SSIM ni comparaciones científicas. No hay valores simulados.
-- Docking completo, sesiones múltiples nombradas, cola, Experiment Runner, Academy y otros motores corresponden a incrementos siguientes.
-- Windows es la plataforma comprobada. Los adaptadores usan APIs portables, pero Linux/macOS aún requieren validación.
-
-Consulta [arquitectura](docs/architecture.md), [validación](docs/validation.md) y [motores/licencias](docs/third-party.md).
+**Javi-LC** · Product design and development. Screenshots and animations were captured from the running app with generated media. FFmpeg and FFprobe are external tools. [Third-party notices and scope](docs/third-party.md)

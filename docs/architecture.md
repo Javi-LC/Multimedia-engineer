@@ -48,9 +48,41 @@ FFmpeg convierte a PCM flotante a la frecuencia original y selecciona, sin downm
 
 ## Próximos incrementos
 
-1. Comparación de imágenes con dominio RGB definido, dimensiones/profundidad validadas, diferencia absoluta y métricas MSE/PSNR/SSIM con tests analíticos.
-2. Cola persistente, identidades/hash de entradas, presets y barridos experimentales con resultados JSON/CSV y gráficos de ejecuciones reales.
-3. Academy basado en los mismos motores y métricas; empezar por cuantificación y artefactos JPEG.
+1. Reabrir informes experimentales y sesiones nombradas; ampliar a corpus y repeticiones con estadística antes de presentar benchmarks.
+2. Cola general persistente y reanudable, presets y análisis temporal de audio/vídeo; SSIM con dominio y definición verificados.
+3. Conectar las prácticas visuales con fuentes importadas y resultados de motores reales, conservando la distinción entre modelos docentes y codificación observada.
 4. Introspección detallada de opciones por encoder con parsers versionados y filtros de seguridad, más adaptadores y empaquetado/distribución por plataforma.
 
 Referencias: [seguridad de Electron](https://www.electronjs.org/docs/latest/tutorial/security), [protocolos](https://www.electronjs.org/docs/latest/api/protocol), [FFprobe](https://ffmpeg.org/ffprobe.html), [FFmpeg](https://ffmpeg.org/ffmpeg.html).
+
+## Comparación de imagen
+
+`shared/comparison.ts` define la petición validada y los contratos serializables. El preload expone tres métodos específicos: calcular por IDs de archivos y petición, cancelar por petición y exportar por ID de resultado. El emisor IPC y el payload se validan en main. El renderer no envía rutas, comandos ni métricas para exportar.
+
+`ComparisonService` limita la concurrencia y retiene un número acotado de informes en memoria. El adaptador comprueba los archivos antes/después de medir, calcula sus SHA-256 y ejecuta decodificaciones RGB24 mediante procesos sin shell, con timeout, cancelación y salida binaria acotada. Las métricas recorren la resolución nativa y ceden periódicamente al bucle de eventos. El catálogo detectado debe ofrecer las capacidades necesarias. La salida de vista previa es RGB en base64 muestreado por vecino más próximo; el canvas del renderer utiliza esos mismos valores, sin una segunda decodificación de imágenes por Chromium.
+
+La comparación manual conserva además una única pareja de buffers RGB24 nativos, capturados directamente del mismo cálculo; se retira al iniciar otro análisis o cerrar. Son hasta 96 MiB bajo el límite actual. `comparison:region` valida identificador y rectángulo de hasta 128 × 128 y entrega solo el recorte y sus métricas. No vuelve a leer o decodificar el archivo ni envía matrices completas al renderer. La exportación de región recalcula desde esas muestras y conserva su comparación de origen; excluye los buffers y usa creación exclusiva. `PixelMicroscope` dibuja lupas coordinadas y mantiene las capas de selección/cuadrícula separadas de sus píxeles. La selección del visor general descuenta sus márgenes y utiliza la misma correspondencia de muestras que el adaptador.
+
+El resultado distingue metadatos observados, métricas calculadas y límites metodológicos. PSNR infinito se serializa como `null` cuando MSE es cero. El informe exportado desde main excluye las vistas y usa creación exclusiva para evitar sobrescritura. Las comparaciones manuales permanecen en memoria; los barridos guardan los informes descritos a continuación. Véase [metodología](image-laboratory.md).
+
+## Experimentos de imagen
+
+`shared/experiments.ts` define planes acotados y contratos serializables. Los valores explícitos del barrido se validan en el formulario; main vuelve a validar cada configuración mediante los esquemas de operaciones y las capacidades detectadas antes de abrir el diálogo de carpeta. Los métodos del preload son iniciar por ID/opciones, cancelar por ID y exportar por ID/formato. Una reserva durante el diálogo evita iniciar otra conversión mientras se elige destino.
+
+`ExperimentService` ejecuta un caso cada vez y notifica cambios para el snapshot. La referencia se verifica mediante tamaño/fecha y SHA-256 al inicio y entre casos; se detiene el barrido si cambia. Cada caso conserva valores normalizados, encoder, argumentos, log, tiempo real de proceso y comparación RGB8 sin vistas. Las operaciones experimentales fijan ausencia de autorrotación y límites de píxeles/archivo, con cancelación y timeout. Las salidas se publican por enlace exclusivo desde staging y se inspeccionan antes de medir; su importación conserva el ID utilizado en el informe.
+
+Cada experimento crea un subdirectorio nuevo en la carpeta elegida por el usuario. `report.json` se actualiza mediante temporal y rename entre casos y al finalizar. Los errores de escritura quedan visibles; los casos terminados se conservan al cancelar. El motor retiene ocho informes recientes en memoria y no recarga ni reanuda trabajos al reiniciar. `storage/experiment-export.ts` serializa CSV por caso, incluidos fallos sin métricas inventadas y textos protegidos frente a fórmulas de hoja de cálculo. La exportación por diálogo usa creación exclusiva.
+
+`ExperimentLab` mantiene controles y selección separados del layout; los trabajos e informes proceden del proceso principal, por lo que navegar no cancela la cola. El SVG representa únicamente casos completados, con selección por clic/teclado y tabla equivalente. PSNR infinito se indica fuera del eje finito; el eje MSE conserva los casos de error cero. Los resultados elegidos abren el instrumento A/B con sus IDs exactos. Véase [metodología experimental](rate-distortion-laboratory.md).
+
+## Primera práctica visual
+
+`shared/quantization.ts` implementa un modelo puro, determinista y acotado de cuantización uniforme de una rampa RGB8 generada. Declara índice, nivel ideal y reconstrucción entera; genera las muestras que utilizan imágenes, gráfica y métricas. Solo importa tipos de comparación y no necesita Node, Electron ni FFmpeg.
+
+`QuantizationLab` ofrece los pasos Predecir/Observar/Explicar en la pestaña Aprender. Los cambios de bits, ganancia y muestra actualizan vistas y explicaciones; la ganancia afecta exclusivamente al mapa de error. La selección del gráfico transforma coordenadas de pantalla a su viewBox. Las notas son estado temporal de la práctica, independiente del layout; no se afirma persistencia de proyectos. El modelo se identifica en la interfaz y no se presenta como el comportamiento interno de un codificador real. Véase [metodología visual](visual-learning.md).
+
+`LearningWorkspace` organiza Cuantización, Crominancia y JPEG por bloques como instrumentos del panel Aprender. Los tres se mantienen montados mientras permanece abierto ese panel, con el instrumento inactivo oculto, para conservar notas y controles entre prácticas. La selección de práctica está separada del layout y de los assets; salir de Aprender retira esos estados temporales. La búsqueda global abre cada práctica concreta.
+
+`shared/chroma.ts` define una matriz de rango completo con coeficientes BT.601, medias flotantes de Cb/Cr en bloques 1×1, 2×1 o 2×2, reconstrucción por réplica y métricas sobre el RGB8 redondeado y limitado final. Conserva Y′ como plano, valida dimensiones/buffers/modos y cuenta las muestras de borde reales. Los ejemplos son deterministas, incluidos los glifos y las franjas de igual Y′. `ChromaLab` dibuja esas muestras, planos reducidos, lupas y cuadrícula de agrupación; sus contornos usan una capa SVG separada. No necesita permisos, Node, IPC o motores externos. La ganancia cambia solo la vista. El método y sus límites están en [crominancia](chroma-laboratory.md).
+
+`shared/jpeg-blocks.ts` implementa DCT-II ortonormal separable 8×8, centrado de muestras grises, cuantización con tabla didáctica propia y empate alejado de cero, inversa y métricas RGB8. Conserva coeficientes flotantes y enteros por separado; sin cuantización, los enteros y sus contadores son nulos. Los ejemplos deterministas tienen 128×64 muestras; el modelo acepta hasta 16 384 píxeles en bloques completos. `JpegBlockLab` dibuja matrices y bases, selecciona bloques y frecuencias por clic/teclado y separa métricas locales/globales. La cuadrícula usa SVG, la ganancia afecta solo al mapa de error. No hay nuevos canales IPC, dependencias, lectura o escritura de JPEG. Véase [metodología por bloques](jpeg-block-laboratory.md).

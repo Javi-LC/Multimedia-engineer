@@ -65,6 +65,28 @@ test('real image and video previews, and a corrupt-media error', async () => {
       .toBe(640);
     await mkdir('artifacts', { recursive: true });
     await page.screenshot({ path: 'artifacts/image-desktop.png' });
+    const zoomIn = page.getByRole('button', { name: 'Ampliar imagen' });
+    await zoomIn.click();
+    await zoomIn.click();
+    const viewport = page.getByRole('region', { name: 'Vista de imagen ampliada' });
+    const zoomBounds = await viewport.evaluate((element) => {
+      const image = element.querySelector('img')!;
+      const viewportBounds = element.getBoundingClientRect();
+      const imageBounds = image.getBoundingClientRect();
+      element.scrollTo(element.scrollWidth, element.scrollHeight);
+      return {
+        left: imageBounds.left - viewportBounds.left,
+        top: imageBounds.top - viewportBounds.top,
+        scrollX: element.scrollLeft,
+        scrollY: element.scrollTop,
+      };
+    });
+    expect(zoomBounds.left).toBeGreaterThanOrEqual(0);
+    expect(zoomBounds.top).toBeGreaterThanOrEqual(0);
+    expect(zoomBounds.scrollX).toBeGreaterThan(0);
+    expect(zoomBounds.scrollY).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Ajustar al visor' }).click();
+    await expect(viewport).toHaveCount(0);
     await page.getByTestId('asset-row').filter({ hasText: 'motion.mp4' }).click();
     await expect
       .poll(() => page.locator('video').evaluate((element: HTMLVideoElement) => element.duration))

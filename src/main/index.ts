@@ -7,6 +7,7 @@ import { discoverTools, localToolDirectories } from './capabilities/registry';
 import { inspectFile } from './adapters/ffprobe';
 import { readState, saveState } from './storage/store';
 import { mediaResponse } from './adapters/media-protocol';
+import { rawPreview } from './adapters/raw-preview';
 import {
   availableOperations,
   buildArguments,
@@ -16,6 +17,13 @@ import {
 } from './operations/schemas';
 import { TaskRunner } from './execution/tasks';
 import { WaveformService } from './execution/waveforms';
+import { ComparisonService } from './execution/comparisons';
+import { comparisonRequestSchema } from '../shared/comparison';
+import { experimentRequestSchema } from '../shared/experiments';
+import { ExperimentService, validateExperiment } from './execution/experiments';
+import { experimentCsv } from './storage/experiment-export';
+import { prepareLearningImage } from './adapters/learning-image';
+import { jpegExamples, type JpegExample } from '../shared/jpeg-blocks';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -28,14 +36,20 @@ let window: BrowserWindow;
 let registry: Registry;
 let toolsDirectory: string | undefined;
 const assets = new Map<string, Asset>();
+const learningPreparations = new Map<JpegExample, Promise<Asset>>();
 let runner: TaskRunner;
+let experiments: ExperimentService;
+let choosingDestination = false;
 const waveforms = new WaveformService();
+const comparisons = new ComparisonService();
 let quitting = false;
+let restoringWorkspace = true;
 let saveChain = Promise.resolve();
 const changed = () => {
   if (window && !window.isDestroyed()) window.webContents.send('workspace:changed');
 };
 const persist = () => {
+  if (restoringWorkspace) return saveChain;
   saveChain = saveChain
     .catch(() => {})
     .then(() =>
@@ -95,12 +109,31 @@ app
     runner = new TaskRunner(changed, path.join(app.getPath('userData'), 'history'), async (output) => {
       await addFiles([output]);
     });
+    experiments = new ExperimentService(
+      changed,
+      async (asset) => {
+        if (assets.size >= 500)
+          throw new Error('Límite de sesión: 500 archivos; el resultado sigue en disco.');
+        assets.set(asset.id, asset);
+        await persist();
+        changed();
+      },
+      app.getVersion(),
+    );
     protocol.handle('media', async (request) => {
       const url = new URL(request.url);
       const asset = assets.get(url.pathname.slice(1));
       if (url.host !== 'asset' || !asset?.previewUrl || !['GET', 'HEAD'].includes(request.method))
         return new Response('No autorizado', { status: 403 });
       try {
+        if (path.extname(asset.path).toLowerCase() === '.dng') {
+          const ffmpeg = registry.tools.find((tool) => tool.id === 'ffmpeg' && tool.available)?.path;
+          if (!ffmpeg) return new Response('FFmpeg no está disponible', { status: 503 });
+          const png = await rawPreview(asset, ffmpeg);
+          return new Response(request.method === 'HEAD' ? null : new Uint8Array(png), {
+            headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' },
+          });
+        }
         return await mediaResponse(asset.path, request);
       } catch {
         return new Response('Archivo no disponible', { status: 404 });
@@ -140,6 +173,7 @@ app
       registry,
       operations: availableOperations(registry),
       tasks: runner.tasks,
+      experiments: experiments.reports,
     }));
     handle('assets:import', async () => {
       const result = await dialog.showOpenDialog(window, {
@@ -156,6 +190,7 @@ app
               'bmp',
               'tif',
               'tiff',
+              'dng',
               'gif',
               'wav',
               'mp3',
@@ -185,6 +220,84 @@ app
       waveforms.request(getAsset(id), registry, z.string().uuid().parse(requestId)),
     );
     handle('assets:cancel-waveform', (requestId) => waveforms.cancel(z.string().uuid().parse(requestId)));
+    handle('comparison:run', (raw) => {
+      if (experiments.busy) throw new Error('Espera a que termine el experimento antes de comparar.');
+      const request = comparisonRequestSchema.parse(raw);
+      return comparisons.request(
+        getAsset(request.referenceId),
+        getAsset(request.candidateId),
+        registry,
+        request.requestId,
+      );
+    });
+    handle('comparison:cancel', (requestId) => comparisons.cancel(z.string().uuid().parse(requestId)));
+    handle('comparison:region', (request) => comparisons.region(request));
+    handle('comparison:export-region', async (request) => {
+      const region = await comparisons.region(request);
+      const report = comparisons.report(region.comparisonId);
+      const result = await dialog.showSaveDialog(window, {
+        title: 'Exportar medidas de región en un archivo nuevo',
+        defaultPath: `region-${report.id}-${region.region.x}-${region.region.y}.json`,
+        filters: [{ name: 'Informe JSON de región', extensions: ['json'] }],
+      });
+      if (result.canceled || !result.filePath) return false;
+      const { referenceRgb: _left, candidateRgb: _right, ...measurement } = region;
+      await writeFile(
+        result.filePath,
+        JSON.stringify(
+          {
+            schemaVersion: 1,
+            kind: 'image-region',
+            application: { name: 'Multimedia Engineer', version: app.getVersion() },
+            exportedAt: new Date().toISOString(),
+            comparisonCreatedAt: report.createdAt,
+            engine: report.engine,
+            reference: report.reference,
+            candidate: report.candidate,
+            ...measurement,
+            method: {
+              ...report.method,
+              description: `${report.method.description} Aplicado exclusivamente a la región indicada. Coordenadas de origen cero, desde la esquina superior izquierda; rectángulo [x, x+ancho) × [y, y+alto). Las muestras proceden del análisis indicado, no de una nueva lectura del archivo.`,
+            },
+          },
+          null,
+          2,
+        ),
+        { flag: 'wx' },
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'EEXIST')
+          throw new Error('El destino ya existe. Elige un archivo nuevo para el informe.');
+        throw error;
+      });
+      return true;
+    });
+    handle('comparison:export', async (id) => {
+      const report = comparisons.report(z.string().uuid().parse(id));
+      const result = await dialog.showSaveDialog(window, {
+        title: 'Exportar informe de comparación en un archivo nuevo',
+        defaultPath: `comparacion-${report.id}.json`,
+        filters: [{ name: 'Informe JSON', extensions: ['json'] }],
+      });
+      if (result.canceled || !result.filePath) return false;
+      await writeFile(
+        result.filePath,
+        JSON.stringify(
+          {
+            application: { name: 'Multimedia Engineer', version: app.getVersion() },
+            exportedAt: new Date().toISOString(),
+            ...report,
+          },
+          null,
+          2,
+        ),
+        { flag: 'wx' },
+      ).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'EEXIST')
+          throw new Error('El destino ya existe. Elige un archivo nuevo para el informe.');
+        throw error;
+      });
+      return true;
+    });
     handle('assets:remove', async (id) => {
       assets.delete(getAsset(id).id);
       await persist();
@@ -225,6 +338,72 @@ app
       return true;
     });
     handle('tools:scan', scan);
+    handle('experiment:prepare-jpeg-lesson', (raw) => {
+      const example = z.enum(jpegExamples).parse(raw);
+      const active = learningPreparations.get(example);
+      if (active) return active;
+      if (!probePath()) throw new Error('Configura FFprobe para inspeccionar el ejemplo generado.');
+      const preparation = (async () => {
+        try {
+          const file = await prepareLearningImage(app.getPath('userData'), example);
+          const [reference] = await addFiles([file]);
+          if (reference.kind !== 'image' || reference.status !== 'ready')
+            throw new Error(reference.error ?? 'No se pudo inspeccionar la referencia de la práctica.');
+          return reference;
+        } finally {
+          learningPreparations.delete(example);
+        }
+      })();
+      learningPreparations.set(example, preparation);
+      return preparation;
+    });
+    handle('experiment:start', async (raw) => {
+      if (choosingDestination || runner.busy || experiments.busy)
+        throw new Error('Espera a que termine la tarea o la selección de destino anterior.');
+      const request = experimentRequestSchema.parse(raw);
+      const reference = getAsset(request.referenceId);
+      validateExperiment(request, reference, registry);
+      choosingDestination = true;
+      try {
+        const result = await dialog.showOpenDialog(window, {
+          title: 'Elegir carpeta para el experimento y sus resultados',
+          properties: ['openDirectory', 'createDirectory'],
+        });
+        if (result.canceled || !result.filePaths[0]) return null;
+        return experiments.start(request, reference, registry, result.filePaths[0]);
+      } finally {
+        choosingDestination = false;
+      }
+    });
+    handle('experiment:cancel', (id) => experiments.cancel(z.string().uuid().parse(id)));
+    handle('experiment:export', async (id, rawFormat) => {
+      const format = z.enum(['json', 'csv']).parse(rawFormat);
+      const report = structuredClone(experiments.report(z.string().uuid().parse(id)));
+      const result = await dialog.showSaveDialog(window, {
+        title: 'Exportar experimento en un archivo nuevo',
+        defaultPath: `experimento-${report.id}.${format}`,
+        filters: [{ name: format === 'json' ? 'Informe JSON' : 'Tabla CSV', extensions: [format] }],
+      });
+      if (result.canceled || !result.filePath) return false;
+      const data =
+        format === 'csv'
+          ? experimentCsv(report)
+          : JSON.stringify(
+              {
+                application: { name: 'Multimedia Engineer', version: app.getVersion() },
+                exportedAt: new Date().toISOString(),
+                ...report,
+              },
+              null,
+              2,
+            );
+      await writeFile(result.filePath, data, { flag: 'wx' }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code === 'EEXIST')
+          throw new Error('El destino ya existe. Elige un archivo nuevo para el informe.');
+        throw error;
+      });
+      return true;
+    });
     handle('tools:configure', async () => {
       const result = await dialog.showOpenDialog(window, {
         title: 'Carpeta que contiene ffmpeg y ffprobe',
@@ -246,21 +425,27 @@ app
       );
     });
     handle('operation:run', async (raw) => {
-      if (runner.busy) throw new Error('Ya hay una tarea en ejecución');
+      if (choosingDestination || runner.busy || experiments.busy)
+        throw new Error('Ya hay una tarea o una selección de destino en curso. Espera o cancélala.');
       const request = requestSchema.parse(raw),
         asset = getAsset(request.assetId);
       const { schema, values } = validateOperation(request, asset, availableOperations(registry));
-      const result = await dialog.showSaveDialog(window, {
-        title: 'Guardar resultado en un archivo nuevo',
-        defaultPath: path.join(
-          path.dirname(asset.path),
-          `${path.parse(asset.name).name}-processed.${schema.extension}`,
-        ),
-        filters: [{ name: schema.muxer, extensions: [schema.extension] }],
-      });
-      if (result.canceled || !result.filePath) return null;
-      const tool = registry.tools.find((item) => item.id === 'ffmpeg' && item.available)!;
-      return runner.start(tool.path!, tool.version!, asset, schema, values, result.filePath);
+      choosingDestination = true;
+      try {
+        const result = await dialog.showSaveDialog(window, {
+          title: 'Guardar resultado en un archivo nuevo',
+          defaultPath: path.join(
+            path.dirname(asset.path),
+            `${path.parse(asset.name).name}-processed.${schema.extension}`,
+          ),
+          filters: [{ name: schema.muxer, extensions: [schema.extension] }],
+        });
+        if (result.canceled || !result.filePath) return null;
+        const tool = registry.tools.find((item) => item.id === 'ffmpeg' && item.available)!;
+        return runner.start(tool.path!, tool.version!, asset, schema, values, result.filePath);
+      } finally {
+        choosingDestination = false;
+      }
     });
     handle('task:cancel', (id) => runner.cancel(z.string().uuid().parse(id)));
     Menu.setApplicationMenu(
@@ -313,6 +498,12 @@ app
         registry.diagnostics.push(`No se restauró ${path.basename(filePath)}: ${String(error)}`);
       }
     }
+    restoringWorkspace = false;
+    if (saved.paths.length || assets.size || toolsDirectory !== saved.toolsDirectory) {
+      await persist().catch((error) =>
+        registry.diagnostics.push(`No se guardó la sesión restaurada: ${String(error)}`),
+      );
+    }
     changed();
   })
   .catch((error) => {
@@ -326,7 +517,9 @@ app.on('before-quit', (event) => {
   quitting = true;
   void (async () => {
     await runner?.shutdown();
+    await experiments?.shutdown();
     await waveforms.shutdown();
+    await comparisons.shutdown();
     await saveChain.catch(() => {});
     app.quit();
   })();
